@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import * as ReporteModel from '../models/reporteModel.js';
-import { getDeudaTotalCliente } from '../models/deudaModel.js';
+import pool from '../config/db.js';
 
 // Función auxiliar: si no mandan fechas, usamos "desde siempre hasta ahora"
 const normalizarFechas = (fecha_inicio, fecha_fin) => {
@@ -91,17 +91,28 @@ export const exportarExcel = async (req, res) => {
       );
     }
 
-    // 2. Para cada cliente, buscar su deuda pendiente actual
-    const clientesFinal = [];
-    for (const [clienteId, datos] of clientesMap) {
-      const deuda_total = await getDeudaTotalCliente(clienteId);
-      clientesFinal.push({
+    // 2. Buscar deuda pendiente actual en una sola consulta
+    const clienteIds = [...clientesMap.keys()];
+    const deudaRes = await pool.query(
+      `SELECT cliente_id, COALESCE(SUM(monto_pendiente), 0) AS deuda_total
+       FROM deudas
+       WHERE estado = 'pendiente' AND cliente_id = ANY($1::int[])
+       GROUP BY cliente_id`,
+      [clienteIds]
+    );
+    const deudaPorCliente = new Map(
+      deudaRes.rows.map((r) => [Number(r.cliente_id), Number(r.deuda_total)])
+    );
+
+    const clientesFinal = clienteIds.map((clienteId) => {
+      const datos = clientesMap.get(clienteId);
+      return {
         nombre: datos.nombre,
         telefono: datos.telefono,
         productos: datos.productos.join(', '),
-        deuda_total,
-      });
-    }
+        deuda_total: deudaPorCliente.get(clienteId) || 0,
+      };
+    });
 
     // 3. Armar el archivo Excel
     const workbook = new ExcelJS.Workbook();

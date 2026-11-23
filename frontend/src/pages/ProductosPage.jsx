@@ -78,14 +78,14 @@ function ProductosPage() {
   };
 
   const handleEliminar = async (producto) => {
-    if (!confirm(`¿Eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`)) return;
+    if (!confirm(`¿Desactivar "${producto.nombre}"? Se ocultará del inventario y de nuevas ventas, pero se conservará en el historial.`)) return;
 
     try {
       await productosApi.deleteProducto(producto.id);
       cargarProductos();
     } catch (error) {
-      console.error('Error al eliminar producto:', error);
-      alert(error.response?.data?.error || 'Error al eliminar el producto');
+      console.error('Error al desactivar producto:', error);
+      alert(error.response?.data?.error || 'Error al desactivar el producto');
     }
   };
 
@@ -103,8 +103,8 @@ function ProductosPage() {
       {/* Encabezado */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Productos</h1>
-          <p className="text-sm text-slate-500 mt-1">Gestiona tu inventario</p>
+          <h1 className="text-2xl font-bold text-slate-100">Productos</h1>
+          <p className="text-sm text-slate-400 mt-1">Gestiona tu inventario</p>
         </div>
         <Button onClick={abrirCrear}>
           <Plus size={18} />
@@ -126,13 +126,13 @@ function ProductosPage() {
       </div>
 
       {/* Tabla */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="bg-slate-900/70 rounded-2xl border border-slate-800 overflow-hidden backdrop-blur-sm">
         {loading ? (
           <div className="p-10 text-center text-slate-400">Cargando productos...</div>
         ) : productos.length === 0 ? (
           <div className="p-14 text-center text-slate-400 flex flex-col items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-slate-50 flex items-center justify-center">
-              <Package size={26} className="text-slate-300" />
+            <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center">
+              <Package size={26} className="text-slate-500" />
             </div>
             <p>No hay productos registrados todavía.</p>
             <Button onClick={abrirCrear} variant="secondary">
@@ -143,7 +143,7 @@ function ProductosPage() {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-slate-50/70 border-b border-slate-200 text-left text-slate-400">
+              <tr className="bg-slate-800/50 border-b border-slate-800 text-left text-slate-400">
                 <th className="px-6 py-3.5 font-medium">Producto</th>
                 <th className="px-6 py-3.5 font-medium">Precio costo</th>
                 <th className="px-6 py-3.5 font-medium">Precio venta</th>
@@ -155,35 +155,35 @@ function ProductosPage() {
               {productos.map((p) => (
                 <tr
                   key={p.id}
-                  className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 transition-colors group"
+                  className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/30 transition-colors group"
                 >
                   <td className="px-6 py-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-semibold text-xs shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-semibold text-xs shrink-0">
                         {p.nombre.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="font-medium text-slate-800">{p.nombre}</div>
+                        <div className="font-medium text-slate-100">{p.nombre}</div>
                         {p.descripcion && (
-                          <div className="text-xs text-slate-400">{p.descripcion}</div>
+                          <div className="text-xs text-slate-500">{p.descripcion}</div>
                         )}
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-3.5 text-slate-500">
+                  <td className="px-6 py-3.5 text-slate-400">
                     ${Number(p.precio_costo).toFixed(2)}
                   </td>
-                  <td className="px-6 py-3.5 font-medium text-slate-700">
+                  <td className="px-6 py-3.5 font-medium text-slate-200">
                     ${Number(p.precio_venta).toFixed(2)}
                   </td>
                   <td className="px-6 py-3.5">
                     <span
                       className={`px-2.5 py-1 rounded-full text-xs font-medium ${
                         p.stock > 10
-                          ? 'bg-emerald-50 text-emerald-600'
+                          ? 'bg-emerald-500/15 text-emerald-300'
                           : p.stock > 0
-                          ? 'bg-amber-50 text-amber-600'
-                          : 'bg-red-50 text-red-600'
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-red-500/15 text-red-300'
                       }`}
                     >
                       {p.stock} unidades
@@ -194,7 +194,7 @@ function ProductosPage() {
                       <Button variant="secondary" onClick={() => abrirEditar(p)} className="!px-2.5 !py-1.5">
                         <Pencil size={14} />
                       </Button>
-                      <Button variant="danger" onClick={() => handleEliminar(p)} className="!px-2.5 !py-1.5">
+                      <Button variant="danger" onClick={() => handleEliminar(p)} className="!px-2.5 !py-1.5" title="Desactivar">
                         <Trash2 size={14} />
                       </Button>
                     </div>
@@ -214,59 +214,59 @@ function ProductosPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nombre</label>
+            <label className="block text-sm font-medium text-slate-300 mb-1">Nombre</label>
             <input
               type="text"
               required
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+              className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Descripción</label>
+            <label className="block text-sm font-medium text-slate-300 mb-1">Descripción</label>
             <input
               type="text"
               value={form.descripcion}
               onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+              className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Precio costo</label>
+              <label className="block text-sm font-medium text-slate-300 mb-1">Precio costo</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={form.precio_costo}
                 onChange={(e) => setForm({ ...form, precio_costo: e.target.value })}
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+                className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Precio venta</label>
+              <label className="block text-sm font-medium text-slate-300 mb-1">Precio venta</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={form.precio_venta}
                 onChange={(e) => setForm({ ...form, precio_venta: e.target.value })}
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+                className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Stock</label>
+            <label className="block text-sm font-medium text-slate-300 mb-1">Stock</label>
             <input
               type="number"
               required
               value={form.stock}
               onChange={(e) => setForm({ ...form, stock: e.target.value })}
-              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition-all"
+              className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
             />
           </div>
 

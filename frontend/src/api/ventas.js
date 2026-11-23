@@ -1,7 +1,7 @@
 import api from './axios';
 
-export const getVentas = async () => {
-  const { data } = await api.get('/ventas');
+export const getVentas = async (params = {}) => {
+  const { data } = await api.get('/ventas', { params });
   return data;
 };
 

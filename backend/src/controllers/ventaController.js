@@ -26,7 +26,8 @@ export const postVenta = async (req, res) => {
 
 export const getVentas = async (req, res) => {
   try {
-    const ventas = await VentaModel.getAllVentas();
+    const incluirSaldadas = req.query.incluir_saldadas === 'true';
+    const ventas = await VentaModel.getAllVentas({ incluirSaldadas });
     res.json(ventas);
   } catch (error) {
     console.error(error);

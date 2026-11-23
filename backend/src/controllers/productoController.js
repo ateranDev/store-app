@@ -2,7 +2,8 @@ import * as ProductoModel from '../models/productoModel.js';
 
 export const getProductos = async (req, res) => {
   try {
-    const productos = await ProductoModel.getAllProductos();
+    const incluirInactivos = req.query.incluir_inactivos === 'true';
+    const productos = await ProductoModel.getAllProductos({ incluirInactivos });
     res.json(productos);
   } catch (error) {
     console.error(error);
@@ -74,11 +75,11 @@ export const deleteProductoController = async (req, res) => {
   try {
     const productoEliminado = await ProductoModel.deleteProducto(req.params.id);
     if (!productoEliminado) {
-      return res.status(404).json({ error: 'Producto no encontrado' });
+      return res.status(404).json({ error: 'Producto no encontrado o ya desactivado' });
     }
-    res.json({ mensaje: 'Producto eliminado correctamente', producto: productoEliminado });
+    res.json({ mensaje: 'Producto desactivado correctamente', producto: productoEliminado });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Error al eliminar el producto' });
+    res.status(500).json({ error: 'Error al desactivar el producto' });
   }
 };

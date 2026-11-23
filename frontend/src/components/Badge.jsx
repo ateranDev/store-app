@@ -1,9 +1,9 @@
 function Badge({ children, color = 'slate' }) {
   const colors = {
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
-    red: 'bg-red-50 text-red-600',
-    slate: 'bg-slate-100 text-slate-500',
+    emerald: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/20',
+    amber: 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/20',
+    red: 'bg-red-500/15 text-red-300 ring-1 ring-red-500/20',
+    slate: 'bg-slate-700/60 text-slate-300 ring-1 ring-slate-600/40',
   };
 
   return (

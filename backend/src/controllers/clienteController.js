@@ -52,7 +52,6 @@ export const putCliente = async (req, res) => {
     if (!clienteActualizado) {
       return res.status(404).json({ error: 'Cliente no encontrado' });
     }
-
     res.json(clienteActualizado);
   } catch (error) {
     console.error(error);
@@ -68,6 +67,11 @@ export const deleteClienteController = async (req, res) => {
     }
     res.json({ mensaje: 'Cliente eliminado correctamente', cliente: clienteEliminado });
   } catch (error) {
+    if (error.code === '23503') {
+      return res.status(409).json({
+        error: 'No se puede eliminar el cliente porque tiene ventas o deudas asociadas.',
+      });
+    }
     console.error(error);
     res.status(500).json({ error: 'Error al eliminar el cliente' });
   }

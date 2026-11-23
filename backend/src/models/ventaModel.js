@@ -14,13 +14,13 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
     // 1. Validar stock y calcular el total
     for (const item of productos) {
       const { rows } = await client.query(
-        'SELECT * FROM productos WHERE id = $1 FOR UPDATE', // FOR UPDATE bloquea la fila para evitar condiciones de carrera
+        'SELECT * FROM productos WHERE id = $1 FOR UPDATE',
         [item.producto_id]
       );
       const producto = rows[0];
 
-      if (!producto) {
-        throw new Error(`Producto con id ${item.producto_id} no existe`);
+      if (!producto || !producto.activo) {
+        throw new Error(`Producto con id ${item.producto_id} no existe o está desactivado`);
       }
       if (producto.stock < item.cantidad) {
         throw new Error(`Stock insuficiente para "${producto.nombre}" (disponible: ${producto.stock})`);
@@ -91,11 +91,20 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
   }
 };
 
-export const getAllVentas = async () => {
+export const getAllVentas = async ({ incluirSaldadas = false } = {}) => {
+  const filtro = incluirSaldadas
+    ? ''
+    : `WHERE NOT EXISTS (
+         SELECT 1 FROM deudas d
+         WHERE d.venta_id = v.id AND d.estado = 'pagada'
+       )`;
   const result = await pool.query(
-    `SELECT v.*, c.nombre AS cliente_nombre
+    `SELECT v.*, c.nombre AS cliente_nombre,
+            d.estado AS deuda_estado
      FROM ventas v
      JOIN clientes c ON c.id = v.cliente_id
+     LEFT JOIN deudas d ON d.venta_id = v.id
+     ${filtro}
      ORDER BY v.fecha DESC`
   );
   return result.rows;

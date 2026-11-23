@@ -1,8 +1,15 @@
 import pool from '../config/db.js';
 
 export const getAllClientes = async () => {
-  const result = await pool.query('SELECT * FROM clientes ORDER BY id ASC');
-  return result.rows;
+  const result = await pool.query(
+    `SELECT c.*,
+            COALESCE(SUM(CASE WHEN d.estado = 'pendiente' THEN d.monto_pendiente ELSE 0 END), 0) AS deuda_total
+     FROM clientes c
+     LEFT JOIN deudas d ON d.cliente_id = c.id
+     GROUP BY c.id
+     ORDER BY c.id ASC`
+  );
+  return result.rows.map((row) => ({ ...row, deuda_total: Number(row.deuda_total) }));
 };
 
 export const getClienteById = async (id) => {
