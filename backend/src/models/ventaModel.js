@@ -14,13 +14,13 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
     // 1. Validar stock y calcular el total
     for (const item of productos) {
       const { rows } = await client.query(
-        'SELECT * FROM productos WHERE id = $1 FOR UPDATE', // FOR UPDATE bloquea la fila para evitar condiciones de carrera
+        'SELECT * FROM productos WHERE id = $1 FOR UPDATE',
         [item.producto_id]
       );
       const producto = rows[0];
 
-      if (!producto) {
-        throw new Error(`Producto con id ${item.producto_id} no existe`);
+      if (!producto || !producto.activo) {
+        throw new Error(`Producto con id ${item.producto_id} no existe o está desactivado`);
       }
       if (producto.stock < item.cantidad) {
         throw new Error(`Stock insuficiente para "${producto.nombre}" (disponible: ${producto.stock})`);
@@ -96,11 +96,17 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
  * Incluye un resumen de los productos llevados en UNA sola consulta lateral,
  * sin necesidad de pedir el detalle de cada venta por separado.
  */
-export const getAllVentas = async ({ fechaInicio = null, fechaFin = null, clienteId = null } = {}) => {
+export const getAllVentas = async ({
+  fechaInicio = null,
+  fechaFin = null,
+  clienteId = null,
+  incluirSaldadas = true,
+} = {}) => {
   const result = await pool.query(
     `SELECT v.*, c.nombre AS cliente_nombre,
             COALESCE(dv.cantidad_items, 0)::int AS cantidad_items,
-            COALESCE(dv.productos_resumen, '') AS productos_resumen
+            COALESCE(dv.productos_resumen, '') AS productos_resumen,
+            d.estado AS deuda_estado
      FROM ventas v
      JOIN clientes c ON c.id = v.cliente_id
      LEFT JOIN LATERAL (
@@ -110,11 +116,19 @@ export const getAllVentas = async ({ fechaInicio = null, fechaFin = null, client
        JOIN productos p ON p.id = det.producto_id
        WHERE det.venta_id = v.id
      ) dv ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT de.estado
+       FROM deudas de
+       WHERE de.venta_id = v.id
+       ORDER BY de.id DESC
+       LIMIT 1
+     ) d ON TRUE
      WHERE ($1::date IS NULL OR v.fecha::date >= $1::date)
        AND ($2::date IS NULL OR v.fecha::date <= $2::date)
        AND ($3::int IS NULL OR v.cliente_id = $3::int)
+       AND ($4::boolean OR COALESCE(d.estado, '') <> 'pagada')
      ORDER BY v.fecha DESC, v.id DESC`,
-    [fechaInicio || null, fechaFin || null, clienteId || null]
+    [fechaInicio || null, fechaFin || null, clienteId || null, incluirSaldadas],
   );
   return result.rows;
 };

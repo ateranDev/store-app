@@ -36,3 +36,12 @@ CREATE INDEX IF NOT EXISTS idx_deudas_cliente_estado
   ON deudas (cliente_id, estado, monto_pendiente);
 CREATE INDEX IF NOT EXISTS idx_deudas_estado_vencimiento
   ON deudas (estado, fecha_vencimiento);
+
+-- 5) Alineación con el esquema de despliegue: borrado lógico de productos e
+--    índices usados por los filtros de Ventas. `IF NOT EXISTS` la hace segura
+--    en bases que ya tenían el esquema anterior.
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE INDEX IF NOT EXISTS idx_ventas_cliente_fecha ON ventas (cliente_id, fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_ventas_fecha ON ventas (fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_detalle_ventas_venta ON detalle_ventas (venta_id);
+CREATE INDEX IF NOT EXISTS idx_deudas_venta ON deudas (venta_id);

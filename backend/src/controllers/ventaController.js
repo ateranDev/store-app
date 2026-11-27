@@ -59,7 +59,7 @@ export const postVenta = async (req, res) => {
 
 export const getVentas = async (req, res) => {
   try {
-    const { fecha_inicio, fecha_fin, cliente_id } = req.query;
+    const { fecha_inicio, fecha_fin, cliente_id, incluir_saldadas } = req.query;
 
     if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) {
       return res.status(400).json({ error: 'Las fechas deben tener formato AAAA-MM-DD' });
@@ -71,10 +71,13 @@ export const getVentas = async (req, res) => {
       return res.status(400).json({ error: 'cliente_id inválido' });
     }
 
+    // Por defecto se muestra el historial completo (incluye ventas ya saldadas).
+    // `incluir_saldadas=false` permite ocultarlas cuando se pida explícitamente.
     const ventas = await VentaModel.getAllVentas({
       fechaInicio: fecha_inicio || null,
       fechaFin: fecha_fin || null,
       clienteId: cliente_id ? Number(cliente_id) : null,
+      incluirSaldadas: incluir_saldadas !== 'false',
     });
     res.json(ventas);
   } catch (error) {

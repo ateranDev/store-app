@@ -15,7 +15,8 @@ export const getAllClientes = async () => {
      GROUP BY c.id
      ORDER BY c.id ASC`
   );
-  return result.rows;
+  // pg devuelve los SUM como string; el frontend espera número.
+  return result.rows.map((row) => ({ ...row, deuda_total: Number(row.deuda_total) }));
 };
 
 export const getClienteById = async (id) => {

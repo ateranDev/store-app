@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test src/**/*.test.js",
+    "test": "node --test src/utils/*.test.js",
+    "test:integracion": "vitest run",
+    "test:watch": "vitest",
     "migrate:fiados": "node src/database/runMigration.js"
   },
   "keywords": [],
@@ -19,5 +21,8 @@
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
     "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.1"
   }
 }
