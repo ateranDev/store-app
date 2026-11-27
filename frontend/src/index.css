@@ -166,8 +166,11 @@
   }
 }
 
+/* `backwards` mantiene el slide de entrada pero, al terminar, devuelve
+   `transform` a none. Si quedara en `both`, el transform (aunque sea identidad)
+   convertiría al contenedor en referring block de los elementos `fixed`. */
 .animate-page {
-  animation: ui-page-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ui-page-in 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-modal {

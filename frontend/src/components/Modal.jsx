@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 const sizes = {
@@ -39,7 +40,9 @@ function Modal({ isOpen, onClose, title, subtitle, children, footer, size = "md"
 
   if (!isOpen) return null;
 
-  return (
+  // Portal: el overlay se monta en <body> para que `fixed` se mida contra el
+  // viewport y no contra un contenedor animado (transform) de la página.
+  return createPortal(
     <div
       className="animate-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[3px]"
       onMouseDown={(event) => {
@@ -75,7 +78,8 @@ function Modal({ isOpen, onClose, title, subtitle, children, footer, size = "md"
           <div className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-6 py-4">{footer}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
