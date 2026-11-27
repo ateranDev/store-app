@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import * as ReporteModel from '../models/reporteModel.js';
-import { getDeudaTotalCliente } from '../models/deudaModel.js';
+import { getTotalesDeudaPorClientes } from '../models/deudaModel.js';
+import { esFechaValida } from '../utils/validators.js';
 
 // Función auxiliar: si no mandan fechas, usamos "desde siempre hasta ahora"
 const normalizarFechas = (fecha_inicio, fecha_fin) => {
@@ -9,10 +10,27 @@ const normalizarFechas = (fecha_inicio, fecha_fin) => {
   return { inicio, fin };
 };
 
+// Valida el rango antes de llegar a SQL (evita fechas inválidas o invertidas).
+const prepararRango = (req, res) => {
+  const { fecha_inicio, fecha_fin } = req.query;
+
+  if (!esFechaValida(fecha_inicio) || !esFechaValida(fecha_fin)) {
+    res.status(400).json({ error: 'Las fechas deben tener formato AAAA-MM-DD' });
+    return null;
+  }
+  if (fecha_inicio && fecha_fin && fecha_inicio > fecha_fin) {
+    res.status(400).json({ error: 'fecha_inicio no puede ser mayor a fecha_fin' });
+    return null;
+  }
+
+  return normalizarFechas(fecha_inicio, fecha_fin);
+};
+
 export const getResumen = async (req, res) => {
   try {
-    const { fecha_inicio, fecha_fin } = req.query;
-    const { inicio, fin } = normalizarFechas(fecha_inicio, fecha_fin);
+    const rango = prepararRango(req, res);
+    if (!rango) return;
+    const { inicio, fin } = rango;
 
     const resumen = await ReporteModel.getResumenGanancias(inicio, fin);
     res.json(resumen);
@@ -24,8 +42,9 @@ export const getResumen = async (req, res) => {
 
 export const getGananciasVentas = async (req, res) => {
   try {
-    const { fecha_inicio, fecha_fin } = req.query;
-    const { inicio, fin } = normalizarFechas(fecha_inicio, fecha_fin);
+    const rango = prepararRango(req, res);
+    if (!rango) return;
+    const { inicio, fin } = rango;
 
     const ganancias = await ReporteModel.getGananciasPorVenta(inicio, fin);
     res.json(ganancias);
@@ -47,8 +66,9 @@ export const getGananciaVenta = async (req, res) => {
 
 export const getVentasFecha = async (req, res) => {
   try {
-    const { fecha_inicio, fecha_fin } = req.query;
-    const { inicio, fin } = normalizarFechas(fecha_inicio, fecha_fin);
+    const rango = prepararRango(req, res);
+    if (!rango) return;
+    const { inicio, fin } = rango;
 
     const ventas = await ReporteModel.getVentasPorFecha(inicio, fin);
     res.json(ventas);
@@ -66,8 +86,9 @@ export const exportarExcel = async (req, res) => {
       return res.status(400).json({ error: 'fecha_inicio y fecha_fin son obligatorios' });
     }
 
-    const inicio = `${fecha_inicio} 00:00:00`;
-    const fin = `${fecha_fin} 23:59:59`;
+    const rango = prepararRango(req, res);
+    if (!rango) return;
+    const { inicio, fin } = rango;
 
     const filas = await ReporteModel.getComprasClientesPorMes(inicio, fin);
 
@@ -91,15 +112,15 @@ export const exportarExcel = async (req, res) => {
       );
     }
 
-    // 2. Para cada cliente, buscar su deuda pendiente actual
+    // 2. Buscar TODAS las deudas pendientes en una sola consulta (antes: N+1)
+    const totalesDeuda = await getTotalesDeudaPorClientes([...clientesMap.keys()]);
     const clientesFinal = [];
     for (const [clienteId, datos] of clientesMap) {
-      const deuda_total = await getDeudaTotalCliente(clienteId);
       clientesFinal.push({
         nombre: datos.nombre,
         telefono: datos.telefono,
         productos: datos.productos.join(', '),
-        deuda_total,
+        deuda_total: totalesDeuda.get(clienteId) ?? 0,
       });
     }
 

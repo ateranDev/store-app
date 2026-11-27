@@ -1,5 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Calendar, ArrowUpRight, ShoppingBag, Download } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from "react";
+import {
+  CalendarDays,
+  ArrowUpRight,
+  ShoppingBag,
+  Download,
+  TrendingUp,
+  BarChart3,
+  CheckCircle2,
+  AlertCircle,
+  X,
+} from "lucide-react";
 import {
   AreaChart,
   Area,
@@ -7,30 +17,51 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-} from 'recharts';
-import * as reportesApi from '../api/reportes';
+} from "recharts";
+import * as reportesApi from "../api/reportes";
+import Button from "../components/Button";
+import StatCard from "../components/StatCard";
+import {
+  PageHeader,
+  Card,
+  SectionHeading,
+  EmptyState,
+  Segmented,
+} from "../components/ui";
 
-const formatoInput = (fecha) => fecha.toISOString().split('T')[0];
-const hoy = new Date();
-const hace30Dias = new Date();
-hace30Dias.setDate(hoy.getDate() - 30);
+// Fecha local (no UTC) para que el rango coincida con lo que ve el usuario.
+const formatoInput = (fecha) =>
+  `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}`;
+
+const haceDias = (dias) => {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() - dias);
+  return fecha;
+};
+
+const cents = (valor) => Math.round(Number(valor || 0) * 100);
+const money = (centavos) => `$${(centavos / 100).toFixed(2)}`;
 
 function ReportesPage() {
-  const [fechaInicio, setFechaInicio] = useState(formatoInput(hace30Dias));
-  const [fechaFin, setFechaFin] = useState(formatoInput(hoy));
+  const [fechaInicio, setFechaInicio] = useState(() => formatoInput(haceDias(30)));
+  const [fechaFin, setFechaFin] = useState(() => formatoInput(new Date()));
   const [rangoActivo, setRangoActivo] = useState(30);
 
-  const [resumen, setResumen] = useState({ cantidad_ventas: 0, total_vendido: 0, ganancia_total: 0 });
+  const [resumen, setResumen] = useState({
+    cantidad_ventas: 0,
+    total_vendido: 0,
+    ganancia_total: 0,
+  });
   const [ventasDetalle, setVentasDetalle] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
+  const [exportando, setExportando] = useState(false);
+  const [aviso, setAviso] = useState(null);
 
-  useEffect(() => {
-    cargarReporte();
-  }, [fechaInicio, fechaFin]);
-
-  const cargarReporte = async () => {
+  const cargarReporte = useCallback(async () => {
+    setLoading(true);
+    setErrorCarga("");
     try {
-      setLoading(true);
       const [resumenData, gananciasData] = await Promise.all([
         reportesApi.getResumen(fechaInicio, fechaFin),
         reportesApi.getGananciasPorVenta(fechaInicio, fechaFin),
@@ -38,169 +69,229 @@ function ReportesPage() {
       setResumen(resumenData);
       setVentasDetalle(gananciasData);
     } catch (error) {
-      console.error('Error al cargar el reporte:', error);
+      console.error("Error al cargar el reporte:", error);
+      setErrorCarga("No se pudo cargar el reporte. Reintentá.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [fechaInicio, fechaFin]);
 
-  const datosGrafico = ventasDetalle
-    .reduce((acc, venta) => {
-      const dia = new Date(venta.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
-      const existente = acc.find((item) => item.dia === dia);
+  useEffect(() => {
+    queueMicrotask(cargarReporte);
+  }, [cargarReporte]);
+
+  useEffect(() => {
+    if (!aviso || aviso.tipo !== "exito") return undefined;
+    const timer = setTimeout(() => setAviso(null), 4500);
+    return () => clearTimeout(timer);
+  }, [aviso]);
+
+  const datosGrafico = useMemo(() => {
+    const porDia = new Map();
+
+    for (const venta of ventasDetalle) {
+      const fecha = new Date(venta.fecha);
+      // Clave YYYY-MM-DD: evita mezclar días de años distintos con la misma etiqueta.
+      const clave = formatoInput(fecha);
+      const existente = porDia.get(clave);
+      const ganancia = cents(venta.ganancia);
+
       if (existente) {
-        existente.ganancia += Number(venta.ganancia);
+        existente.ganancia += ganancia;
       } else {
-        acc.push({ dia, ganancia: Number(venta.ganancia) });
+        porDia.set(clave, {
+          dia: fecha.toLocaleDateString("es-ES", { day: "2-digit", month: "short" }),
+          ganancia,
+        });
       }
-      return acc;
-    }, [])
-    .reverse();
+    }
+
+    return [...porDia.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, dato]) => ({ ...dato, ganancia: dato.ganancia / 100 }));
+  }, [ventasDetalle]);
 
   const aplicarRango = (dias) => {
-    const fin = new Date();
-    const inicio = new Date();
-    inicio.setDate(fin.getDate() - dias);
-    setFechaInicio(formatoInput(inicio));
-    setFechaFin(formatoInput(fin));
+    setFechaInicio(formatoInput(haceDias(dias)));
+    setFechaFin(formatoInput(new Date()));
     setRangoActivo(dias);
   };
 
   const handleExportar = async () => {
+    setExportando(true);
+    setAviso(null);
     try {
       const blob = await reportesApi.exportarExcel(fechaInicio, fechaFin);
-
       const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
       link.download = `reporte_${fechaInicio}_a_${fechaFin}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setAviso({ tipo: "exito", texto: "Reporte descargado correctamente." });
     } catch (error) {
-      console.error('Error al exportar:', error);
-      alert('No hay compras registradas en ese período, o hubo un error al generar el archivo');
+      console.error("Error al exportar:", error);
+      setAviso({
+        tipo: "error",
+        texto: "No hay ventas en el período o hubo un error al generar el archivo.",
+      });
+    } finally {
+      setExportando(false);
     }
   };
 
-  // Últimas ventas primero
-  const ventasOrdenadas = [...ventasDetalle].sort(
-    (a, b) => new Date(b.fecha) - new Date(a.fecha)
+  const ventasOrdenadas = useMemo(
+    () =>
+      [...ventasDetalle].sort(
+        (a, b) => new Date(b.fecha) - new Date(a.fecha),
+      ),
+    [ventasDetalle],
   );
 
   return (
-    <div>
-      {/* Encabezado + filtro en la misma línea */}
-      <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Reportes</h1>
-          <p className="text-sm text-slate-500 mt-1">Analiza tus ventas y ganancias</p>
+    <div className="space-y-5 pb-8">
+      {aviso && (
+        <div
+          role="status"
+          className={`animate-fade flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm ${
+            aviso.tipo === "exito"
+              ? "border-brand-200 bg-brand-50 text-brand-800"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {aviso.tipo === "exito" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+          <span className="flex-1">{aviso.texto}</span>
+          <button type="button" onClick={() => setAviso(null)} aria-label="Cerrar aviso">
+            <X size={15} />
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex bg-slate-100 rounded-xl p-1">
-            {[7, 30, 90].map((dias) => (
-              <button
-                key={dias}
-                onClick={() => aplicarRango(dias)}
-                className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${
-                  rangoActivo === dias
-                    ? 'bg-white text-slate-800 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                {dias}d
-              </button>
-            ))}
-          </div>
+      <PageHeader
+        eyebrow="Análisis"
+        title="Reportes"
+        subtitle="Analizá tus ventas y ganancias por período"
+        icon={BarChart3}
+        actions={
+          <Button variant="dark" onClick={handleExportar} loading={exportando}>
+            <Download size={16} /> Exportar Excel
+          </Button>
+        }
+      />
 
-          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-500">
-            <Calendar size={14} className="text-slate-400" />
+      <Card className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <Segmented
+            value={rangoActivo}
+            onChange={aplicarRango}
+            options={[
+              { value: 7, label: "7 días" },
+              { value: 30, label: "30 días" },
+              { value: 90, label: "90 días" },
+            ]}
+          />
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500">
+            <CalendarDays size={15} className="shrink-0 text-brand-500" />
             <input
               type="date"
               value={fechaInicio}
-              onChange={(e) => {
-                setFechaInicio(e.target.value);
+              onChange={(event) => {
+                setFechaInicio(event.target.value);
                 setRangoActivo(null);
               }}
-              className="focus:outline-none w-[110px]"
+              className="w-[118px] bg-transparent text-xs text-slate-700 outline-none"
+              aria-label="Fecha desde"
             />
-            <span className="text-slate-300">–</span>
+            <span className="text-slate-300">→</span>
             <input
               type="date"
               value={fechaFin}
-              onChange={(e) => {
-                setFechaFin(e.target.value);
+              onChange={(event) => {
+                setFechaFin(event.target.value);
                 setRangoActivo(null);
               }}
-              className="focus:outline-none w-[110px]"
+              className="w-[118px] bg-transparent text-xs text-slate-700 outline-none"
+              aria-label="Fecha hasta"
             />
           </div>
-
-          <button
-            onClick={handleExportar}
-            className="flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-xl bg-slate-800 text-white hover:bg-slate-900 transition-colors"
-          >
-            <Download size={15} />
-            Exportar Excel
-          </button>
         </div>
+        <p className="text-xs text-slate-400">
+          {fechaInicio} → {fechaFin}
+        </p>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard
+          icon={TrendingUp}
+          label="Ganancia total"
+          value={money(cents(resumen.ganancia_total))}
+          color="emerald"
+        />
+        <StatCard
+          icon={ShoppingBag}
+          label="Total vendido"
+          value={money(cents(resumen.total_vendido))}
+          color="sky"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="Ventas realizadas"
+          value={resumen.cantidad_ventas}
+          color="slate"
+        />
       </div>
 
-      {/* Tarjeta principal: ganancia + gráfico integrado */}
-      <div className="bg-white rounded-3xl shadow-sm shadow-slate-200/60 p-6 mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-          <div>
-            <p className="text-sm text-slate-400 mb-1">Ganancia total</p>
-            <p className="text-3xl font-bold text-slate-800">
-              ${Number(resumen.ganancia_total).toFixed(2)}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-slate-400 mb-1">Total vendido</p>
-            <p className="text-3xl font-bold text-slate-800">
-              ${Number(resumen.total_vendido).toFixed(2)}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-slate-400 mb-1">Ventas realizadas</p>
-            <p className="text-3xl font-bold text-slate-800">{resumen.cantidad_ventas}</p>
-          </div>
-        </div>
-
+      <Card>
+        <SectionHeading
+          title="Evolución de la ganancia"
+          subtitle="Ganancia diaria dentro del período seleccionado"
+        />
         {loading ? (
-          <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
-            Cargando...
+          <div className="flex h-48 items-center justify-center">
+            <div className="ui-skeleton h-40 w-full rounded-xl" />
           </div>
+        ) : errorCarga ? (
+          <EmptyState
+            icon={AlertCircle}
+            title={errorCarga}
+            action={<Button variant="secondary" onClick={cargarReporte}>Reintentar</Button>}
+          />
         ) : datosGrafico.length === 0 ? (
-          <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
-            No hay datos en este período.
-          </div>
+          <EmptyState
+            icon={BarChart3}
+            title="Sin datos en este período"
+            description="Probá con otro rango de fechas."
+          />
         ) : (
-          <ResponsiveContainer width="100%" height={180}>
-            <AreaChart data={datosGrafico}>
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={datosGrafico} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorGanancia" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis
                 dataKey="dia"
-                tick={{ fontSize: 11, fill: '#cbd5e1' }}
+                tick={{ fontSize: 11, fill: "#94a3b8" }}
                 axisLine={false}
                 tickLine={false}
+                interval="preserveStartEnd"
               />
-              <YAxis hide />
+              <YAxis
+                hide
+                tickFormatter={(valor) => `$${valor}`}
+              />
               <Tooltip
-                cursor={{ stroke: '#e2e8f0', strokeWidth: 1 }}
-                formatter={(value) => [`$${value.toFixed(2)}`, 'Ganancia']}
+                cursor={{ stroke: "#e2e8f0", strokeWidth: 1 }}
+                formatter={(valor) => [money(cents(valor)), "Ganancia"]}
                 contentStyle={{
-                  borderRadius: 10,
-                  border: 'none',
-                  fontSize: 13,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+                  borderRadius: 12,
+                  border: "1px solid #e2e8f0",
+                  fontSize: 12,
+                  boxShadow: "0 14px 34px -26px rgba(15,23,42,0.5)",
                 }}
               />
               <Area
@@ -209,61 +300,71 @@ function ReportesPage() {
                 stroke="#10b981"
                 strokeWidth={2.5}
                 fill="url(#colorGanancia)"
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                animationDuration={400}
               />
             </AreaChart>
           </ResponsiveContainer>
         )}
-      </div>
+      </Card>
 
-      {/* Detalle por venta — con scroll interno, contenida en la pantalla */}
-      <div className="bg-white rounded-3xl shadow-sm shadow-slate-200/60 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-700">Detalle por venta</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {ventasOrdenadas.length} {ventasOrdenadas.length === 1 ? 'venta' : 'ventas'} en el período
-            </p>
-          </div>
+      <Card padded={false} className="overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-4">
+          <SectionHeading
+            title="Detalle por venta"
+            subtitle={`${ventasOrdenadas.length} ${ventasOrdenadas.length === 1 ? "venta" : "ventas"} en el período`}
+          />
         </div>
-
         {loading ? (
-          <p className="text-sm text-slate-400 py-6 text-center">Cargando...</p>
+          <div className="space-y-2 p-5">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="ui-skeleton h-14 rounded-xl" />
+            ))}
+          </div>
         ) : ventasOrdenadas.length === 0 ? (
-          <p className="text-sm text-slate-400 py-6 text-center">No hay ventas en este período.</p>
+          <EmptyState
+            icon={ShoppingBag}
+            title="No hay ventas en este período"
+            description="Probá con otro rango de fechas."
+          />
         ) : (
-          <div className="max-h-[360px] overflow-y-auto pr-1 divide-y divide-slate-50">
-            {ventasOrdenadas.map((v) => (
-              <div key={v.venta_id} className="flex items-center justify-between py-3.5">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <ShoppingBag size={16} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">{v.cliente_nombre}</p>
+          <div className="ui-scroll max-h-[360px] divide-y divide-slate-50 overflow-y-auto pr-1">
+            {ventasOrdenadas.map((venta) => (
+              <div
+                key={venta.venta_id}
+                className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-200 hover:bg-brand-50/40"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="ui-avatar bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+                    <ShoppingBag size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-800">
+                      {venta.cliente_nombre}
+                    </p>
                     <p className="text-xs text-slate-400">
-                      {new Date(v.fecha).toLocaleDateString('es-ES', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
+                      {new Date(venta.fecha).toLocaleDateString("es-ES", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
                       })}
                     </p>
                   </div>
                 </div>
-
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-slate-800">
-                    ${Number(v.total).toFixed(2)}
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-bold tabular-nums text-slate-900">
+                    {money(cents(venta.total))}
                   </p>
-                  <p className="text-xs font-medium text-emerald-600 flex items-center gap-0.5 justify-end">
+                  <p className="flex items-center justify-end gap-0.5 text-xs font-semibold text-brand-700">
                     <ArrowUpRight size={12} />
-                    ${Number(v.ganancia).toFixed(2)} ganancia
+                    {money(cents(venta.ganancia))} ganancia
                   </p>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

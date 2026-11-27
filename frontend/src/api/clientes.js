@@ -1,12 +1,12 @@
-import api from './axios';
+import api from "./axios";
 
 export const getClientes = async () => {
-  const { data } = await api.get('/clientes');
+  const { data } = await api.get("/clientes");
   return data;
 };
 
 export const createCliente = async (cliente) => {
-  const { data } = await api.post('/clientes', cliente);
+  const { data } = await api.post("/clientes", cliente);
   return data;
 };
 

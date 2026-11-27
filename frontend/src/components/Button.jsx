@@ -1,14 +1,40 @@
-function Button({ children, variant = 'primary', className = '', ...props }) {
-  const base = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95';
+import { LoaderCircle } from "lucide-react";
 
-  const variants = {
-    primary: 'bg-emerald-600 text-white shadow-sm shadow-emerald-200 hover:bg-emerald-700 hover:shadow-md hover:shadow-emerald-200',
-    secondary: 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:border-slate-300',
-    danger: 'bg-white text-red-500 border border-slate-200 hover:bg-red-50 hover:border-red-200',
-  };
+const sizes = {
+  sm: "px-3 py-2 text-xs",
+  md: "px-4 py-2.5 text-sm",
+  lg: "px-5 py-3 text-sm",
+  icon: "h-9 w-9 justify-center p-0",
+};
 
+const variants = {
+  primary:
+    "bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 hover:shadow-md hover:shadow-brand-600/25",
+  secondary:
+    "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
+  danger:
+    "border border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50",
+  ghost:
+    "bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+  dark: "bg-slate-900 text-white hover:bg-slate-800",
+};
+
+function Button({
+  children,
+  variant = "primary",
+  size = "md",
+  loading = false,
+  className = "",
+  disabled,
+  ...props
+}) {
   return (
-    <button className={`${base} ${variants[variant]} ${className}`} {...props}>
+    <button
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/15 disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`}
+      disabled={disabled || loading}
+      {...props}
+    >
+      {loading && <LoaderCircle size={15} className="animate-spin" />}
       {children}
     </button>
   );

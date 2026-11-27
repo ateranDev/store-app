@@ -91,12 +91,30 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
   }
 };
 
-export const getAllVentas = async () => {
+/**
+ * Ventas con filtros opcionales aplicados en SQL (no en el navegador).
+ * Incluye un resumen de los productos llevados en UNA sola consulta lateral,
+ * sin necesidad de pedir el detalle de cada venta por separado.
+ */
+export const getAllVentas = async ({ fechaInicio = null, fechaFin = null, clienteId = null } = {}) => {
   const result = await pool.query(
-    `SELECT v.*, c.nombre AS cliente_nombre
+    `SELECT v.*, c.nombre AS cliente_nombre,
+            COALESCE(dv.cantidad_items, 0)::int AS cantidad_items,
+            COALESCE(dv.productos_resumen, '') AS productos_resumen
      FROM ventas v
      JOIN clientes c ON c.id = v.cliente_id
-     ORDER BY v.fecha DESC`
+     LEFT JOIN LATERAL (
+       SELECT COUNT(*)::int AS cantidad_items,
+              STRING_AGG(p.nombre || ' ×' || det.cantidad, ', ' ORDER BY det.id) AS productos_resumen
+       FROM detalle_ventas det
+       JOIN productos p ON p.id = det.producto_id
+       WHERE det.venta_id = v.id
+     ) dv ON TRUE
+     WHERE ($1::date IS NULL OR v.fecha::date >= $1::date)
+       AND ($2::date IS NULL OR v.fecha::date <= $2::date)
+       AND ($3::int IS NULL OR v.cliente_id = $3::int)
+     ORDER BY v.fecha DESC, v.id DESC`,
+    [fechaInicio || null, fechaFin || null, clienteId || null]
   );
   return result.rows;
 };

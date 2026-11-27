@@ -1,7 +1,20 @@
 import pool from '../config/db.js';
 
+// Incluye el saldo pendiente en la misma consulta: evita hacer una petición
+// por cliente desde el frontend (problema N+1) y mantiene el saldo siempre
+// actualizado en Clientes y Ventas.
 export const getAllClientes = async () => {
-  const result = await pool.query('SELECT * FROM clientes ORDER BY id ASC');
+  const result = await pool.query(
+    `SELECT c.*,
+            COALESCE(SUM(
+              CASE WHEN d.estado = 'pendiente' AND d.monto_pendiente > 0
+                   THEN d.monto_pendiente ELSE 0 END
+            ), 0) AS deuda_total
+     FROM clientes c
+     LEFT JOIN deudas d ON d.cliente_id = c.id
+     GROUP BY c.id
+     ORDER BY c.id ASC`
+  );
   return result.rows;
 };
 

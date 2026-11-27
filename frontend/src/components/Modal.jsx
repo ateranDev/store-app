@@ -1,28 +1,78 @@
-import { X } from 'lucide-react';
+import { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
 
-function Modal({ isOpen, onClose, title, children, footer }) {
+const sizes = {
+  md: "max-w-md",
+  lg: "max-w-2xl",
+  xl: "max-w-4xl",
+};
+
+function Modal({ isOpen, onClose, title, subtitle, children, footer, size = "md" }) {
+  const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  const previouslyFocused = useRef(null);
+
+  // Se actualiza en un effect para que el effect principal no se re-ejecute
+  // cuando el padre pasa una función inline (y no restaure el foco a mitad).
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    previouslyFocused.current = document.activeElement;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onCloseRef.current?.();
+    };
+    const overflowAnterior = document.body.style.overflow;
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = overflowAnterior;
+      previouslyFocused.current?.focus?.();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden">
-        {/* Header fijo */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 shrink-0">
-          <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
+    <div
+      className="animate-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[3px]"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCloseRef.current?.();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`animate-modal flex max-h-[88vh] w-full flex-col overflow-hidden rounded-3xl border border-white/60 bg-white shadow-2xl shadow-slate-900/20 ${sizes[size] || sizes.md}`}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+          <div className="min-w-0">
+            <h2 id={titleId} className="truncate text-base font-semibold tracking-tight text-slate-900">
+              {title}
+            </h2>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+          </div>
           <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-1.5 rounded-lg transition-colors"
+            type="button"
+            onClick={() => onCloseRef.current?.()}
+            className="-mr-1 -mt-1 rounded-xl p-2 text-slate-400 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Cerrar"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Contenido con scroll interno */}
-        <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
+        <div className="ui-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
 
-        {/* Footer fijo (opcional) */}
         {footer && (
-          <div className="px-6 py-4 border-t border-slate-100 shrink-0">{footer}</div>
+          <div className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-6 py-4">{footer}</div>
         )}
       </div>
     </div>
