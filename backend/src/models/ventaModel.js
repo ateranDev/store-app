@@ -19,7 +19,9 @@ export const crearVentaTransaccion = async ({ cliente_id, productos, monto_pagad
       );
       const producto = rows[0];
 
-      if (!producto || !producto.activo) {
+      // En esquemas sin la columna `activo`, `producto.activo` es undefined:
+      // solo se considera desactivado cuando viene explícitamente en false.
+      if (!producto || producto.activo === false) {
         throw new Error(`Producto con id ${item.producto_id} no existe o está desactivado`);
       }
       if (producto.stock < item.cantidad) {
